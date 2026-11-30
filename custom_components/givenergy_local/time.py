@@ -34,7 +34,43 @@ class MappedTimeEntityDescription(TimeEntityDescription, MappedTimeRequiredKeys)
     """Sensor description providing a lookup key to obtain the value."""
 
 
-_GENERIC_ENTITIES: list[MappedTimeEntityDescription] = []
+# Slot 1 of timed charge (HR94/95) and timed discharge (HR56/57), one entity per end, so a
+# controller such as Predbat can set each time directly (paired with the enable_charge /
+# enable_discharge switches and the battery_power_mode eco switch).
+_GENERIC_ENTITIES: list[MappedTimeEntityDescription] = [
+    MappedTimeEntityDescription(
+        key="charge_slot_1_start",
+        name="Battery Charge Slot 1 Start",
+        icon=Icon.BATTERY_PLUS,
+        ge_modbus_key="charge_slot_1",
+        get_fn=lambda t: t.start,
+        set_fn=lambda c, t: c.execute(CommandBuilder.set_charge_slot_1_start(t)),
+    ),
+    MappedTimeEntityDescription(
+        key="charge_slot_1_end",
+        name="Battery Charge Slot 1 End",
+        icon=Icon.BATTERY_PLUS,
+        ge_modbus_key="charge_slot_1",
+        get_fn=lambda t: t.end,
+        set_fn=lambda c, t: c.execute(CommandBuilder.set_charge_slot_1_end(t)),
+    ),
+    MappedTimeEntityDescription(
+        key="discharge_slot_1_start",
+        name="Battery Discharge Slot 1 Start",
+        icon=Icon.BATTERY_MINUS,
+        ge_modbus_key="discharge_slot_1",
+        get_fn=lambda t: t.start,
+        set_fn=lambda c, t: c.execute(CommandBuilder.set_discharge_slot_1_start(t)),
+    ),
+    MappedTimeEntityDescription(
+        key="discharge_slot_1_end",
+        name="Battery Discharge Slot 1 End",
+        icon=Icon.BATTERY_MINUS,
+        ge_modbus_key="discharge_slot_1",
+        get_fn=lambda t: t.end,
+        set_fn=lambda c, t: c.execute(CommandBuilder.set_discharge_slot_1_end(t)),
+    ),
+]
 
 _BATTERY_PAUSE_ENTITIES = [
     MappedTimeEntityDescription(

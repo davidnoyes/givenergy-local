@@ -306,6 +306,35 @@ class CommandBuilder:
             ]
 
     @staticmethod
+    def _set_slot_time(register: int, value: Optional[time]) -> list[TransparentRequest]:
+        """Write one end of a time slot as HHMM (0 when cleared), leaving the other end alone."""
+        return [
+            WriteHoldingRegisterRequest(
+                register, int(value.strftime("%H%M")) if value else 0
+            )
+        ]
+
+    @staticmethod
+    def set_charge_slot_1_start(start: Optional[time]) -> list[TransparentRequest]:
+        """Set the start of the first charge slot."""
+        return CommandBuilder._set_slot_time(RegisterMap.CHARGE_SLOT_1_START, start)
+
+    @staticmethod
+    def set_charge_slot_1_end(end: Optional[time]) -> list[TransparentRequest]:
+        """Set the end of the first charge slot."""
+        return CommandBuilder._set_slot_time(RegisterMap.CHARGE_SLOT_1_END, end)
+
+    @staticmethod
+    def set_discharge_slot_1_start(start: Optional[time]) -> list[TransparentRequest]:
+        """Set the start of the first discharge slot."""
+        return CommandBuilder._set_slot_time(RegisterMap.DISCHARGE_SLOT_1_START, start)
+
+    @staticmethod
+    def set_discharge_slot_1_end(end: Optional[time]) -> list[TransparentRequest]:
+        """Set the end of the first discharge slot."""
+        return CommandBuilder._set_slot_time(RegisterMap.DISCHARGE_SLOT_1_END, end)
+
+    @staticmethod
     def set_charge_slot_1(timeslot: TimeSlot) -> list[TransparentRequest]:
         """Set first charge slot start & end times."""
         return CommandBuilder._set_charge_slot(False, 1, timeslot)
