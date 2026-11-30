@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.0](https://github.com/davidnoyes/givenergy-local/compare/v2.7.1...v2.8.0) (2026-11-30)
+
+
+### Features
+
+* charge and discharge slot 1 start/end time entities ([d337513](https://github.com/davidnoyes/givenergy-local/commit/d337513b171aae7240bd401f7e7cf67ea194fdbc))
+* charge and discharge slot 1 start/end time entities ([9da4dd0](https://github.com/davidnoyes/givenergy-local/commit/9da4dd04835c92716f1738285faa65a7a0c8a440))
+
 ## [2.7.1](https://github.com/davidnoyes/givenergy-local/compare/v2.7.0...v2.7.1) (2026-11-27)
 
 
