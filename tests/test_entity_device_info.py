@@ -65,7 +65,7 @@ async def test_battery_links_to_registered_inverter(
         assert "via_device" not in device_info
     else:
         # Cores before 2026.8 have no via_device_id keyword; the tuple is kept.
-        assert device_info["via_device"] == (DOMAIN, _INVERTER_SERIAL)  # type: ignore[typeddict-item]
+        assert device_info["via_device"] == (DOMAIN, _INVERTER_SERIAL)  # type: ignore[typeddict-item,unused-ignore]
         assert "via_device_id" not in device_info
 
     # Feed it through the registry the way entity_platform does.

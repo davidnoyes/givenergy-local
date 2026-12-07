@@ -1,1 +1,3 @@
-pytest-homeassistant-custom-component
+# Floor stops pip backtracking to ancient releases (pytest 6) when the
+# unpinned homeassistant resolves past the version the plugin pins.
+pytest-homeassistant-custom-component>=0.13.316
