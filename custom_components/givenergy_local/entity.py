@@ -160,7 +160,7 @@ class BatteryEntity(CoordinatorEntity[GivEnergyUpdateCoordinator]):
 
         inverter_identifier = (DOMAIN, self.coordinator.data.inverter.serial_number)
         if not _HA_SUPPORTS_VIA_DEVICE_ID:
-            device_info["via_device"] = inverter_identifier  # type: ignore[typeddict-unknown-key]
+            device_info["via_device"] = inverter_identifier  # type: ignore[typeddict-unknown-key,unused-ignore]
         elif inverter_device_id := self._inverter_device_id(inverter_identifier):
             device_info["via_device_id"] = inverter_device_id
         # Otherwise the inverter device is not registered yet; leave the link out
