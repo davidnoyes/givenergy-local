@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.1](https://github.com/davidnoyes/givenergy-local/compare/v2.8.0...v2.8.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* restore CI on Python 3.14 and HA 2026.12 ([cd6773b](https://github.com/davidnoyes/givenergy-local/commit/cd6773be436a8a15c0781e1dd711cd2de3a97437))
+
 ## [2.8.0](https://github.com/davidnoyes/givenergy-local/compare/v2.7.1...v2.8.0) (2026-11-30)
 
 
