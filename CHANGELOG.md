@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.3](https://github.com/davidnoyes/givenergy-local/compare/v2.8.2...v2.8.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* point the manifest at this fork and run HACS validation in full ([#41](https://github.com/davidnoyes/givenergy-local/issues/41)) ([4ad4972](https://github.com/davidnoyes/givenergy-local/commit/4ad4972bc643ee5ac6ae0ce0f16e044d9ec88dfd))
+
 ## [2.8.2](https://github.com/davidnoyes/givenergy-local/compare/v2.8.1...v2.8.2) (2026-12-21)
 
 
