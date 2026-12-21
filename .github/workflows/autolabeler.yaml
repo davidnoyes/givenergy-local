@@ -1,0 +1,28 @@
+---
+name: Autolabeler
+
+"on":
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    # A pull_request run from a fork gets a read-only token and cannot add
+    # labels, and pull_request_target is blocked in public repositories.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+
+    steps:
+      - name: Label pull request
+        uses: release-drafter/release-drafter/autolabeler@v8
+        with:
+          config-name: release-drafter.yml
