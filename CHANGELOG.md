@@ -5,7 +5,6 @@
 
 ### Bug Fixes
 
-* cap habluetooth below 10 so the test plugin's fixtures load ([9c9d4da](https://github.com/davidnoyes/givenergy-local/commit/9c9d4da06088aebd3db82eef0c8f957c46b844b4))
 * cap habluetooth below 10 so the test plugin's fixtures load ([822c256](https://github.com/davidnoyes/givenergy-local/commit/822c25695ae92c6bfa92672db0606efede0669a8))
 
 ## [2.8.1](https://github.com/davidnoyes/givenergy-local/compare/v2.8.0...v2.8.1) (2026-12-07)
