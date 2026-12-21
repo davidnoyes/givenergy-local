@@ -8,20 +8,36 @@ template: |
   $CHANGES
 
 categories:
+  - type: "pre-exclude"
+    when:
+      label: "skip-changelog"
   - title: "Features"
-    labels:
-      - "feature"
-      - "enhancement"
+    semver-increment: "minor"
+    when:
+      labels:
+        - "feature"
+        - "enhancement"
   - title: "Fixes"
-    labels:
-      - "bug"
-      - "fix"
+    when:
+      labels:
+        - "bug"
+        - "fix"
   - title: "Maintenance"
-    labels:
-      - "dependencies"
-      - "github-actions"
-      - "python"
-      - "maintenance"
+    when:
+      labels:
+        - "dependencies"
+        - "github-actions"
+        - "python"
+        - "maintenance"
+  - type: "version-resolver"
+    semver-increment: "major"
+    when:
+      labels:
+        - "major"
+        - "breaking-change"
+  # With no `when`, this matches every change: the patch fallback.
+  - type: "version-resolver"
+    semver-increment: "patch"
 
 autolabeler:
   - label: "dependencies"
@@ -38,22 +54,3 @@ autolabeler:
       - "requirements*.txt"
 
 change-title-escapes: '\<*_&'
-version-resolver:
-  major:
-    labels:
-      - "major"
-      - "breaking-change"
-  minor:
-    labels:
-      - "feature"
-      - "enhancement"
-  patch:
-    labels:
-      - "bug"
-      - "fix"
-      - "dependencies"
-      - "maintenance"
-  default: patch
-
-exclude-labels:
-  - "skip-changelog"
