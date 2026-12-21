@@ -11,13 +11,17 @@ categories:
   - type: "pre-exclude"
     when:
       label: "skip-changelog"
+  # Features and Fixes are exclusive, so a feature or fix that also gets a
+  # file-based label (python, github-actions) is not listed under Maintenance too.
   - title: "Features"
+    exclusive: true
     semver-increment: "minor"
     when:
       labels:
         - "feature"
         - "enhancement"
   - title: "Fixes"
+    exclusive: true
     when:
       labels:
         - "bug"
@@ -39,7 +43,23 @@ categories:
   - type: "version-resolver"
     semver-increment: "patch"
 
+# Applied to pull requests by the autolabeler workflow. The title rules read
+# the conventional-commit prefix that release-please also uses.
 autolabeler:
+  - label: "breaking-change"
+    title:
+      - '/^[a-z]+(\([^)]*\))?!:/i'
+    body:
+      - '/^BREAKING[ -]CHANGE:/m'
+  - label: "feature"
+    title:
+      - '/^feat(\([^)]*\))?!?:/i'
+  - label: "fix"
+    title:
+      - '/^fix(\([^)]*\))?!?:/i'
+  - label: "maintenance"
+    title:
+      - '/^(build|chore|ci|docs|perf|refactor|revert|style|test)(\([^)]*\))?!?:/i'
   - label: "dependencies"
     branch:
       - '/^dependabot\/.*/'
