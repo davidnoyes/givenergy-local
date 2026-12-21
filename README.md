@@ -14,12 +14,27 @@ This custom component provides local access to GivEnergy inverters via Modbus. T
 
 While the risk of something going wrong is low, bear in mind the use of this integration is entirely at your own risk.
 
+## About this fork
+
+This is a maintained fork of [cdpuk/givenergy-local][upstream]. It keeps the same integration (`givenergy_local`), so it replaces the upstream version in place, and it adds:
+
+* **Battery pause:** the battery pause mode and pause slot controls can write to the inverter (HR318-320). Predbat's "freeze" uses this.
+* **Charge and discharge slot 1 times:** separate start and end time entities for each slot.
+* **Recovery from connection problems:** bounded connects and commands, reconnect backoff and a short recovery mode before entities go unavailable. See [Recovery mode](docs/troubleshooting.md#recovery-mode).
+* **Inverter clock sensors:** the inverter's clock and how far it has drifted, as diagnostic sensors.
+* **Tolerance of bad slot values:** an out-of-range time slot register reads as unset instead of failing the whole refresh.
+* **Current Home Assistant:** tested nightly against the latest release and the beta, while still supporting Home Assistant 2024.12 onwards.
+
+It's tested on a third-generation hybrid inverter (firmware 316). Fixes from upstream are reviewed and ported as they appear; [UPSTREAM.md](UPSTREAM.md) records each decision.
+
 ## Installation
 
 This integration is delivered as a HACS custom repository.
 
 1. Download and install [HACS][hacs-download].
-2. Add a [custom repository][hacs-custom] in HACS. You will need to enter the URL of this repository when prompted: `https://github.com/cdpuk/givenergy-local`.
+2. Add a [custom repository][hacs-custom] in HACS. You will need to enter the URL of this repository when prompted: `https://github.com/davidnoyes/givenergy-local`.
+
+If you already use the upstream integration, remove its custom repository from HACS before adding this one. Your configuration and entities carry over, because the integration's domain is unchanged.
 
 ## Configuration
 
@@ -39,7 +54,7 @@ Your Home Assistant instance must be able to establish a TCP connection to your 
 
 ## Limitations
 
-GivEnergy are continually releasing new equipment and firmware. There is a risk that new devices won't work, or that firmware updates may suddenly prevent the integration being able to talk to your inverter.
+GivEnergy's hardware business has closed, so no new inverters or inverter firmware are expected. Behaviour that works on your firmware today should keep working. Models and firmware versions the maintainer hasn't seen may still behave differently, so check the integration with your own inverter before relying on it for automations.
 
 If this happens, bear in mind the maintainers of this integration do not have access to your equipment, so debugging such issues can be challenging. Raise an issue with as much detail as possible to make it easier to help you.
 
@@ -59,23 +74,24 @@ Since the project was paused, the current implementation of this integration use
 
 If you want to contribute to this please read the [Contribution Guidelines](CONTRIBUTING.md).
 
-[commits-shield]: https://img.shields.io/github/commit-activity/y/cdpuk/givenergy-local.svg?style=for-the-badge
-[commits]: https://github.com/cdpuk/givenergy-local/commits/master
+[commits-shield]: https://img.shields.io/github/commit-activity/y/davidnoyes/givenergy-local.svg?style=for-the-badge
+[commits]: https://github.com/davidnoyes/givenergy-local/commits/master
 [hacs]: https://github.com/custom-components/hacs
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[license-shield]: https://img.shields.io/github/license/cdpuk/givenergy-local.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/cdpuk/givenergy-local.svg?style=for-the-badge
-[releases]: https://github.com/cdpuk/givenergy-local/releases
-[test-shield]: https://img.shields.io/github/actions/workflow/status/cdpuk/givenergy-local/test.yaml?branch=master&style=for-the-badge&label=tests
-[test-workflow]: https://github.com/cdpuk/givenergy-local/actions/workflows/test.yaml
-[validate-shield]: https://img.shields.io/github/actions/workflow/status/cdpuk/givenergy-local/validate.yaml?branch=master&style=for-the-badge&label=validation
-[validate-workflow]: https://github.com/cdpuk/givenergy-local/actions/workflows/validate.yaml
-[pre-commit-shield]: https://img.shields.io/github/actions/workflow/status/cdpuk/givenergy-local/pre-commit.yaml?branch=master&style=for-the-badge&label=pre-commit
-[pre-commit-workflow]: https://github.com/cdpuk/givenergy-local/actions/workflows/pre-commit.yaml
-[ha-compat-shield]: https://img.shields.io/github/actions/workflow/status/cdpuk/givenergy-local/homeassistant-compatibility.yaml?branch=master&style=for-the-badge&label=ha%20compat
-[ha-compat-workflow]: https://github.com/cdpuk/givenergy-local/actions/workflows/homeassistant-compatibility.yaml
-[release-please-shield]: https://img.shields.io/github/actions/workflow/status/cdpuk/givenergy-local/release-please.yaml?branch=master&style=for-the-badge&label=release
-[release-please-workflow]: https://github.com/cdpuk/givenergy-local/actions/workflows/release-please.yaml
+[license-shield]: https://img.shields.io/github/license/davidnoyes/givenergy-local.svg?style=for-the-badge
+[releases-shield]: https://img.shields.io/github/release/davidnoyes/givenergy-local.svg?style=for-the-badge
+[releases]: https://github.com/davidnoyes/givenergy-local/releases
+[test-shield]: https://img.shields.io/github/actions/workflow/status/davidnoyes/givenergy-local/test.yaml?branch=master&style=for-the-badge&label=tests
+[test-workflow]: https://github.com/davidnoyes/givenergy-local/actions/workflows/test.yaml
+[validate-shield]: https://img.shields.io/github/actions/workflow/status/davidnoyes/givenergy-local/validate.yaml?branch=master&style=for-the-badge&label=validation
+[validate-workflow]: https://github.com/davidnoyes/givenergy-local/actions/workflows/validate.yaml
+[pre-commit-shield]: https://img.shields.io/github/actions/workflow/status/davidnoyes/givenergy-local/pre-commit.yaml?branch=master&style=for-the-badge&label=pre-commit
+[pre-commit-workflow]: https://github.com/davidnoyes/givenergy-local/actions/workflows/pre-commit.yaml
+[ha-compat-shield]: https://img.shields.io/github/actions/workflow/status/davidnoyes/givenergy-local/homeassistant-compatibility.yaml?branch=master&style=for-the-badge&label=ha%20compat
+[ha-compat-workflow]: https://github.com/davidnoyes/givenergy-local/actions/workflows/homeassistant-compatibility.yaml
+[release-please-shield]: https://img.shields.io/github/actions/workflow/status/davidnoyes/givenergy-local/release-please.yaml?branch=master&style=for-the-badge&label=release
+[release-please-workflow]: https://github.com/davidnoyes/givenergy-local/actions/workflows/release-please.yaml
+[upstream]: https://github.com/cdpuk/givenergy-local
 [givenergy-modbus]: https://github.com/dewet22/givenergy-modbus
 [givtcp]: https://github.com/britkat1980/giv_tcp
 [hacs-download]: https://hacs.xyz/docs/setup/download
