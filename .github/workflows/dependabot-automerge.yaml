@@ -2,7 +2,7 @@
 name: Dependabot auto-merge
 
 "on":
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   enable-automerge:
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
 
     steps:
