@@ -1,6 +1,9 @@
 {
   "domain": "givenergy_local",
   "name": "GivEnergy Local",
+  "categories": [
+    "energy.solar_batteries"
+  ],
   "codeowners": [
     "@davidnoyes"
   ],
