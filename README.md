@@ -27,6 +27,21 @@ This is a maintained fork of [cdpuk/givenergy-local][upstream]. It keeps the sam
 
 It's tested on a third-generation hybrid inverter (firmware 316). Fixes from upstream are reviewed and ported as they appear; [UPSTREAM.md](UPSTREAM.md) records each decision.
 
+## Compared with GivTCP
+
+[GivTCP][givtcp] is the other main way to control GivEnergy equipment locally from Home Assistant, and both can be used with Predbat. Which suits you depends mostly on your hardware and how much you want to run.
+
+**This integration is lighter.** It runs inside Home Assistant, like any other integration: there's no add-on or container, no MQTT broker and no extra ports. It's set up and reconfigured from Devices & Services, its entities belong to it directly, and it works on any Home Assistant installation from 2024.12 onwards, including Container and Core.
+
+**GivTCP covers more.** It supports more equipment, including the Gateway, EMS, three-phase inverters, parallel All-in-Ones and the GivEnergy EV charger, which this integration either doesn't support or hasn't been tested with. It also offers MQTT, a REST API, InfluxDB output, a web dashboard and log viewer, and it's developed more actively, with frequent releases. In return it runs as a separate add-on or Docker container, and it needs an MQTT broker (usually the Mosquitto add-on) and the MQTT integration to get its data into Home Assistant.
+
+As a rough guide:
+
+* **Use this integration** with a single-phase inverter, if you want everything inside Home Assistant with as little to run as possible.
+* **Use GivTCP** if you have a Gateway, EMS, three-phase system or EV charger, or you want MQTT, REST or InfluxDB.
+
+Don't run both against the same inverter: polling it from two places causes errors (see [Troubleshooting](docs/troubleshooting.md)).
+
 ## Installation
 
 This integration is delivered as a HACS custom repository.
@@ -68,7 +83,7 @@ Since the project was paused, the current implementation of this integration use
 
 ### GivTCP
 
-[GivTCP][givtcp] is an alternative to this integration, which runs as a Home Assistant add-on, and therefore may not be suitable for all installations. However, it sees frequent updates and several compatibility updates made to that project have been reused here.
+Several compatibility fixes made in [GivTCP][givtcp] have been reused here.
 
 ## Contributing
 
