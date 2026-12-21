@@ -12,7 +12,8 @@ categories:
     when:
       label: "skip-changelog"
   # Features and Fixes are exclusive, so a feature or fix that also gets a
-  # file-based label (python, github-actions) is not listed under Maintenance too.
+  # file-based label (python, github-actions) is not listed under
+  # Maintenance too.
   - title: "Features"
     exclusive: true
     semver-increment: "minor"
