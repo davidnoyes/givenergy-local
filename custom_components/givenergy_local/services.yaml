@@ -3,7 +3,9 @@ activate_mode_eco:
   name: Activate eco mode
   description: >
     This mode will dynamically charge and discharge your batteries to minimise
-    your import from the grid
+    your import from the grid. It also sets the battery reserve to 4% and turns
+    timed discharge off. To keep your reserve, turn the Battery Eco Mode switch
+    on and the Battery DC Discharging switch off instead.
   fields:
     device_id:
       name: Device

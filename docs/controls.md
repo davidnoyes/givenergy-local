@@ -72,6 +72,9 @@ This refers to the mode as you see in the GivEnergy app, and not `switch.battery
 Activating this mode is equivalent to configuring the following individual options:
 * Set `switch.battery_eco_mode` to `on`.
 * Set `switch.battery_dc_discharging` to `off`.
+* Set `number.battery_soc_reserve` to 4%, as the givenergy-modbus library does for this mode.
+
+To keep your own reserve, set the two switches yourself instead of using this service.
 
 Note that this does not affect your AC charging settings which, if enabled, will continue to take priority.
 
