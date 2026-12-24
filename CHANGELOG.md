@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.4](https://github.com/davidnoyes/givenergy-local/compare/v2.8.3...v2.8.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* recover cleanly when the connection is lost during a change ([#45](https://github.com/davidnoyes/givenergy-local/issues/45)) ([3001c67](https://github.com/davidnoyes/givenergy-local/commit/3001c67986bed2c4b61e348f9533d3790fb18f8e))
+* show battery pause changes made outside Home Assistant ([#43](https://github.com/davidnoyes/givenergy-local/issues/43)) ([a158bd5](https://github.com/davidnoyes/givenergy-local/commit/a158bd558b3fca3fbab8b49827fee791d9098a45))
+
 ## [2.8.3](https://github.com/davidnoyes/givenergy-local/compare/v2.8.2...v2.8.3) (2026-12-21)
 
 
