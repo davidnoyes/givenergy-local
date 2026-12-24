@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,8 +12,9 @@ from custom_components.givenergy_local.givenergy_modbus.client.commands import (
     CommandBuilder,
     RegisterMap,
 )
-from custom_components.givenergy_local.givenergy_modbus.codec import PayloadEncoder
-from custom_components.givenergy_local.givenergy_modbus.framer import ServerFramer
+from custom_components.givenergy_local.givenergy_modbus.exceptions import (
+    CommunicationError,
+)
 from custom_components.givenergy_local.givenergy_modbus.model.inverter import Model
 from custom_components.givenergy_local.givenergy_modbus.pdu.read_registers import (
     ReadHoldingRegistersRequest,
@@ -85,6 +85,13 @@ async def test_a_missed_core_read_still_fails_the_refresh():
         await client.refresh_plant(full_refresh=True)
 
 
+async def test_losing_the_connection_before_an_additional_read_is_forgiven():
+    client = _client([300])
+    client.execute.side_effect = [None, CommunicationError("Connection closed")]
+
+    assert await client.refresh_plant(full_refresh=True) is client.plant
+
+
 async def test_only_a_missed_reply_is_forgiven():
     """The coordinator's own time limit arrives as a cancellation and must get through."""
     client = _client([300])
@@ -118,65 +125,6 @@ async def test_additional_registers_are_asked_for_only_once():
     await client.refresh_plant(full_refresh=True, retries=2)
 
     assert [c.kwargs["retries"] for c in client.execute.await_args_list] == [2, 0]
-
-
-def _check(response) -> int:
-    """The checksum that the inverter itself puts in a reply."""
-    encoder = PayloadEncoder()
-    encoder.add_8bit_uint(response.slave_address)
-    encoder.add_8bit_uint(response.transparent_function_code)
-    encoder.add_string(response.inverter_serial_number, 10)
-    encoder.add_16bit_uint(response.base_register)
-    encoder.add_16bit_uint(response.register_count)
-    for value in response.register_values:
-        encoder.add_16bit_uint(value)
-    return int.from_bytes(encoder.crc.to_bytes(2, "little"), "big")
-
-
-class _Dongle:
-    """A local server that answers reads with zeros, or drops the connection at one of them."""
-
-    def __init__(self) -> None:
-        self.drop_at: int | None = None
-        self.seen: list[tuple[int, int]] = []
-
-    async def __call__(self, reader, writer) -> None:
-        framer = ServerFramer()
-        request: Any  # the framer's type also covers errors and other messages
-        try:
-            while data := await reader.read(300):
-                async for request in framer.decode(data):
-                    if isinstance(request, WriteHoldingRegisterRequest):
-                        self.seen.append((6, request.register))
-                        continue
-                    self.seen.append(
-                        (request.transparent_function_code, request.base_register)
-                    )
-                    if request.base_register == self.drop_at:
-                        return
-                    response = request.expected_response()
-                    response.inverter_serial_number = "SA1234G567"
-                    response.data_adapter_serial_number = "WF1234G567"
-                    response.register_values = [0] * request.register_count
-                    response.padding = 0x8A
-                    response.check = _check(response)
-                    writer.write(response.encode())
-        finally:
-            writer.close()
-
-
-@pytest.fixture(name="dongle")
-async def dongle_fixture(socket_enabled):
-    """Serve on this computer only."""
-    dongle = _Dongle()
-    server = await asyncio.start_server(dongle, "127.0.0.1", 0)
-    client = Client("127.0.0.1", server.sockets[0].getsockname()[1])
-    client.command_builder = CommandBuilder(Model.HYBRID)
-    client.plant.additional_holding_registers = [300]
-    await client.connect()
-    yield dongle, client
-    await client.close()
-    server.close()
 
 
 async def test_losing_the_connection_at_an_additional_read_allows_a_reconnect(dongle):

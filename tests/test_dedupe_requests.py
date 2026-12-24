@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -37,7 +38,9 @@ def test_writes_to_different_registers_are_all_kept():
 
 async def test_coordinator_execute_sends_the_deduplicated_batch():
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
-    coordinator.client = SimpleNamespace(execute=AsyncMock())
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
+    coordinator.client = SimpleNamespace(connected=True, execute=AsyncMock())
     coordinator.require_full_refresh = False
     coordinator.async_request_refresh = AsyncMock()
     coordinator.recovery = RecoveryStateInfo(state=RecoveryState.HEALTHY)
