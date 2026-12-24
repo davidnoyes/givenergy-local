@@ -98,6 +98,9 @@ class Client:
             raise CommunicationError(
                 f"Error connecting to {self.host}:{self.port}"
             ) from e
+        # Never carry requests over from an earlier connection: nobody is waiting for them
+        # any more, and a setting must not be written late.
+        self.tx_queue = Queue(maxsize=20)
         self.network_consumer_task = asyncio.create_task(
             self._task_network_consumer(), name="network_consumer"
         )
@@ -116,7 +119,11 @@ class Client:
         # Refresh the core set of registers that work across all inverters
         _logger.info("Performing model detection")
         await self.refresh_plant(
-            True, max_batteries=0, timeout=timeout, retries=retries
+            True,
+            max_batteries=0,
+            timeout=timeout,
+            retries=retries,
+            include_additional=False,
         )
 
         # Different models accept slightly different commands, for example, querying an
@@ -127,7 +134,9 @@ class Client:
             Model(self.plant.inverter.model).name,
         )
         self.command_builder = CommandBuilder(self.plant.inverter.model)
-        await self.refresh_plant(True, timeout=timeout, retries=retries)
+        await self.refresh_plant(
+            True, timeout=timeout, retries=retries, include_additional=False
+        )
 
         # Use that to detect the number of batteries
         self.plant.detect_batteries()
@@ -153,7 +162,9 @@ class Client:
                     "Detected additional holding register support (base_register=%d)",
                     hr,
                 )
-                self.plant.additional_holding_registers.append(hr)
+                # Already present if this is a reconnect with an existing plant
+                if hr not in self.plant.additional_holding_registers:
+                    self.plant.additional_holding_registers.append(hr)
             except asyncio.TimeoutError:
                 _logger.debug(
                     "Inverter did not respond to holding register query (base_register=%d)",
@@ -206,12 +217,31 @@ class Client:
         max_batteries: int = 5,
         timeout: float = 1.0,
         retries: int = 0,
+        include_additional: bool = True,
     ) -> Plant:
         """Refresh data about the Plant."""
         reqs = self.command_builder.refresh_plant_data(
             full_refresh, self.plant.number_batteries, max_batteries
         )
         await self.execute(reqs, timeout=timeout, retries=retries)
+
+        # Optional features, such as battery pause, can be changed outside this client.
+        # Losing one of these replies must not fail or hold up a refresh that is otherwise
+        # good, so ask only once and keep the last known values until the next full refresh.
+        if full_refresh and include_additional:
+            for hr in self.plant.additional_holding_registers:
+                if not self.connected:
+                    break
+                try:
+                    await self.execute(
+                        self.command_builder.refresh_additional_holding_registers(hr),
+                        timeout=timeout,
+                        retries=0,
+                    )
+                except asyncio.TimeoutError:
+                    _logger.debug(
+                        "Keeping the last known values (base_register=%d)", hr
+                    )
         return self.plant
 
     async def watch_plant(
@@ -297,7 +327,7 @@ class Client:
             self.writer.write(message)
             await self.writer.drain()
             self.tx_queue.task_done()
-            if future:
+            if future and not future.done():
                 future.set_result(True)
             await asyncio.sleep(tx_message_wait)
         _logger.debug(
