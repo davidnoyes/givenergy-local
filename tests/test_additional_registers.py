@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -33,14 +34,14 @@ def _client(additional: list[int], unanswered: tuple[int, ...] = ()) -> Client:
         if any(r.base_register in unanswered for r in requests):
             raise asyncio.TimeoutError
 
-    client.execute = AsyncMock(side_effect=execute)
+    client.execute = AsyncMock(side_effect=execute)  # type: ignore[method-assign]
     return client
 
 
 def _holding_reads(client: Client) -> list[int]:
     return [
         request.base_register
-        for call in client.execute.await_args_list
+        for call in client.execute.await_args_list  # type: ignore[attr-defined]
         for request in call.args[0]
         if isinstance(request, ReadHoldingRegistersRequest)
     ]
@@ -141,6 +142,7 @@ class _Dongle:
 
     async def __call__(self, reader, writer) -> None:
         framer = ServerFramer()
+        request: Any  # the framer's type also covers errors and other messages
         try:
             while data := await reader.read(300):
                 async for request in framer.decode(data):
