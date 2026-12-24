@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -118,6 +119,8 @@ def test_other_messages_do_not_carry_the_clock(message):
 
 def _coordinator(clock_received_at=None):
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.clock_read_at = None
     coordinator._published_clock = None
     coordinator.client = SimpleNamespace(clock_received_at=clock_received_at)

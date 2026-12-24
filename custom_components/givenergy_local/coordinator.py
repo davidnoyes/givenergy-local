@@ -154,6 +154,9 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
         self.client = Client(self.host, 8899)
         self.require_full_refresh = True
         self.last_full_refresh = datetime.min
+        # Commands go out one at a time: two that write the same register at once would
+        # otherwise replace each other's requests.
+        self.command_lock = asyncio.Lock()
         # When the clock in the published data was read from the inverter (None until the
         # first reading); the clock drift sensor measures against this.
         self.clock_read_at: datetime | None = None
@@ -200,12 +203,19 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
             return False
         return True
 
+    def _stop_if_shut_down(self) -> None:
+        """Give up a connection that was opened during an unload: the caller closes it."""
+        if self._shutdown_requested:
+            raise CommunicationError("Shutting down")
+
     async def _connect(self, detect: bool) -> None:
         """Connect (and optionally re-detect the plant), bounded by _CONNECT_TIMEOUT."""
         async with asyncio.timeout(_CONNECT_TIMEOUT):
             await self.client.connect()
+            self._stop_if_shut_down()
             if detect:
                 await self.client.detect_plant()
+        self._stop_if_shut_down()
         if detect:
             # Detection re-reads every register, so count it as a full refresh;
             # otherwise last_full_refresh would lag the freshly read data.
@@ -239,6 +249,8 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
                 await self._connect(detect=True)
             except Exception as err:
                 await self._close_client()
+                if self._shutdown_requested:
+                    return self.data
                 self._record_failure(
                     FailureCategory.TIMEOUT
                     if isinstance(err, TimeoutError)
@@ -262,11 +274,14 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
         """
         replaced = not await self._close_client()
         await asyncio.sleep(_REFRESH_DELAY_BETWEEN_ATTEMPTS)
+        if self._shutdown_requested:
+            return False
         try:
             await self._connect(detect=replaced)
         except Exception as err:  # noqa: BLE001 - any failure ends this refresh
             await self._close_client()
-            self._schedule_reconnect_backoff(err)
+            if not self._shutdown_requested:
+                self._schedule_reconnect_backoff(err)
             return False
         self._reset_reconnect_backoff()
         return True
@@ -306,6 +321,8 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
                 await asyncio.sleep(_REFRESH_DELAY_BETWEEN_ATTEMPTS)
                 continue
             except TimeoutError:
+                if self._shutdown_requested:
+                    break
                 _LOGGER.warning("Timeout error, restarting connection")
                 self._record_failure(FailureCategory.TIMEOUT)
                 if self._unhealthy_duration_exceeded():
@@ -315,6 +332,8 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
                     break
                 continue
             except CommunicationError as err:
+                if self._shutdown_requested:
+                    break
                 _LOGGER.debug("Closing connection due to communication error: %s", err)
                 self._record_failure(FailureCategory.COMMUNICATION)
                 if self._unhealthy_duration_exceeded():
@@ -340,6 +359,9 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
 
             return self._accept_trusted_plant(plant)
 
+        if self._shutdown_requested:
+            # Closing the connection is what ended this refresh. There is nothing to recover.
+            return self.data
         self._transition_recovery_state(RecoveryState.UNAVAILABLE)
         raise UpdateFailed(
             f"Failed to obtain valid data after {_REFRESH_ATTEMPTS} attempts"
@@ -609,17 +631,24 @@ class GivEnergyUpdateCoordinator(DataUpdateCoordinator[Plant]):
 
     async def execute(self, requests: list[TransparentRequest]) -> None:
         """Execute a set of requests and force an update to read any new values."""
-        if self.recovery.state is not RecoveryState.HEALTHY:
-            raise HomeAssistantError(
-                f"Cannot execute inverter commands while coordinator is {self.recovery.state}"
-            )
         requests = _dedupe_requests(requests)
-        try:
-            async with asyncio.timeout(_EXECUTE_TIMEOUT):
-                await self.client.execute(requests, _COMMAND_TIMEOUT, _COMMAND_RETRIES)
-        except (TimeoutError, CommunicationError) as err:
-            raise HomeAssistantError(
-                f"Failed to send command to inverter: {err}"
-            ) from err
+        async with self.command_lock:
+            if self.recovery.state is not RecoveryState.HEALTHY:
+                raise HomeAssistantError(
+                    f"Cannot execute inverter commands while coordinator is {self.recovery.state}"
+                )
+            if self._shutdown_requested or not self.client.connected:
+                raise HomeAssistantError(
+                    "Failed to send command to inverter: not connected"
+                )
+            try:
+                async with asyncio.timeout(_EXECUTE_TIMEOUT):
+                    await self.client.execute(
+                        requests, _COMMAND_TIMEOUT, _COMMAND_RETRIES
+                    )
+            except (TimeoutError, CommunicationError) as err:
+                raise HomeAssistantError(
+                    f"Failed to send command to inverter: {str(err) or 'no reply'}"
+                ) from err
         self.require_full_refresh = True
         await self.async_request_refresh()

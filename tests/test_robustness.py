@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -51,7 +52,9 @@ async def test_time_entity_setter_awaits_service_call():
 async def test_coordinator_execute_awaits_client_execute():
     """Ensure execute waits for command completion before refreshing."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
-    coordinator.client = SimpleNamespace(execute=AsyncMock())
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
+    coordinator.client = SimpleNamespace(connected=True, execute=AsyncMock())
     coordinator.require_full_refresh = False
     coordinator.async_request_refresh = AsyncMock()
     coordinator.recovery = RecoveryStateInfo(state=RecoveryState.HEALTHY)
@@ -68,7 +71,9 @@ async def test_coordinator_execute_awaits_client_execute():
 async def test_coordinator_execute_blocks_commands_when_not_healthy():
     """Ensure write commands are blocked outside the healthy state."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
-    coordinator.client = SimpleNamespace(execute=AsyncMock())
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
+    coordinator.client = SimpleNamespace(connected=True, execute=AsyncMock())
     coordinator.require_full_refresh = False
     coordinator.async_request_refresh = AsyncMock()
     coordinator.recovery = RecoveryStateInfo(state=RecoveryState.RECOVERING)
@@ -200,7 +205,7 @@ def test_resolve_coordinator_uses_entry_runtime_data():
 
 async def test_service_call_executes_with_resolved_coordinator():
     """Ensure service command dispatch uses the resolved coordinator."""
-    coordinator = SimpleNamespace(execute=AsyncMock())
+    coordinator = SimpleNamespace(connected=True, execute=AsyncMock())
     commands = [object()]
 
     with patch(
@@ -239,6 +244,8 @@ def test_battery_sensor_returns_none_when_battery_disappears():
 def test_accept_trusted_plant_deep_copies_candidate_state():
     """Ensure trusted state is decoupled from the mutable client candidate plant."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.client = SimpleNamespace()
     coordinator.require_full_refresh = True
     coordinator.last_full_refresh = datetime.min
@@ -264,6 +271,8 @@ def test_accept_trusted_plant_deep_copies_candidate_state():
 def test_restore_client_to_trusted_snapshot_when_recent():
     """Ensure invalid candidate state is reset to the last trusted snapshot."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     trusted = Plant()
     trusted.additional_holding_registers.append(300)
     coordinator.last_trusted_plant = trusted
@@ -285,6 +294,8 @@ def test_restore_client_to_trusted_snapshot_when_recent():
 def test_restore_client_to_trusted_snapshot_skips_expired_snapshot():
     """Ensure expired trusted snapshots are not reused."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     trusted = Plant()
     trusted.additional_holding_registers.append(300)
     coordinator.last_trusted_plant = trusted
@@ -338,6 +349,8 @@ def test_recovery_state_sensor_exposes_diagnostic_attributes():
 def test_record_failure_tracks_category_counts():
     """Ensure repeated failures are tracked by category."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.recovery = RecoveryStateInfo(state=RecoveryState.HEALTHY)
 
     GivEnergyUpdateCoordinator._record_failure(coordinator, FailureCategory.TIMEOUT)
@@ -352,6 +365,8 @@ def test_record_failure_tracks_category_counts():
 async def test_refresh_escalates_after_max_unhealthy_duration():
     """Ensure prolonged loss of trusted data escalates even before exhausting retries."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.host = "192.0.2.10"
     coordinator.hass = object()
     coordinator.config_entry = SimpleNamespace(entry_id="entry-duration")
@@ -389,6 +404,8 @@ async def test_refresh_escalates_after_max_unhealthy_duration():
 def test_transition_to_unavailable_creates_single_notification():
     """Ensure hard failure creates a user-visible troubleshooting notification."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.hass = object()
     coordinator.config_entry = SimpleNamespace(entry_id="entry-a")
     coordinator.host = "192.0.2.10"
@@ -417,6 +434,8 @@ def test_transition_to_unavailable_creates_single_notification():
 def test_transition_to_healthy_dismisses_notification():
     """Ensure recovery dismisses the troubleshooting notification."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.hass = object()
     coordinator.config_entry = SimpleNamespace(entry_id="entry-a")
     coordinator.host = "192.0.2.10"
@@ -440,6 +459,8 @@ def test_transition_to_healthy_dismisses_notification():
 def test_transition_to_same_unavailable_state_still_updates_notification():
     """Ensure cold-start failures surface a notification even without a state transition."""
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.hass = object()
     coordinator.config_entry = SimpleNamespace(entry_id="entry-b")
     coordinator.host = "192.0.2.20"

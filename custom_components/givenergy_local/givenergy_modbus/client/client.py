@@ -101,6 +101,7 @@ class Client:
         # Never carry requests over from an earlier connection: nobody is waiting for them
         # any more, and a setting must not be written late.
         self.tx_queue = Queue(maxsize=20)
+        self.framer = ClientFramer()  # which may hold part of a frame from then
         self.network_consumer_task = asyncio.create_task(
             self._task_network_consumer(), name="network_consumer"
         )
@@ -183,29 +184,43 @@ class Client:
 
         self.connected = False
 
-        if self.tx_queue:
-            while not self.tx_queue.empty():
-                _, future = self.tx_queue.get_nowait()
-                if future:
-                    future.cancel()
-
-        if hasattr(self, "network_producer_task") and self.network_producer_task:
-            self.network_producer_task.cancel()
-
-        if hasattr(self, "writer") and self.writer:
-            self.writer.close()
-            await self.writer.wait_closed()
-            del self.writer
-
-        if hasattr(self, "network_consumer_task") and self.network_consumer_task:
-            self.network_consumer_task.cancel()
-
-        if hasattr(self, "reader") and self.reader:
-            self.reader.feed_eof()
-            self.reader.set_exception(RuntimeError("cancelling"))
-            del self.reader
-
+        # Let go of everything that belongs to this connection before waiting for the socket
+        # to close. That can take seconds, and a new connection may be open by then.
+        writer = self.__dict__.pop("writer", None)
+        reader = self.__dict__.pop("reader", None)
+        tasks = [
+            self.__dict__.pop(name, None)
+            for name in ("network_producer_task", "network_consumer_task")
+        ]
         self.expected_responses = {}
+
+        # Fail waiting requests, not cancel them: to their callers a cancellation would look
+        # as if they had been told to stop themselves.
+        while not self.tx_queue.empty():
+            _, future = self.tx_queue.get_nowait()
+            if future and not future.done():
+                future.set_exception(CommunicationError("Connection closed"))
+
+        # Either task may be what is closing the connection. It ends by itself after this.
+        for task in tasks:
+            if task and task is not asyncio.current_task():
+                task.cancel()
+
+        if reader:
+            reader.feed_eof()
+            reader.set_exception(RuntimeError("cancelling"))
+
+        if writer:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except asyncio.CancelledError:
+                # Taking too long. Cut it off, so that the dongle gets its connection back.
+                writer.transport.abort()
+                raise
+            except OSError as e:
+                _logger.debug("The connection had already failed: %s", e)
+
         # self.debug_frames = {
         #     'all': Queue(maxsize=1000),
         #     'error': Queue(maxsize=1000),
@@ -238,7 +253,7 @@ class Client:
                         timeout=timeout,
                         retries=0,
                     )
-                except asyncio.TimeoutError:
+                except (asyncio.TimeoutError, CommunicationError):
                     _logger.debug(
                         "Keeping the last known values (base_register=%d)", hr
                     )
@@ -324,6 +339,10 @@ class Client:
         """Producer loop to transmit queued frames with an appropriate delay."""
         while hasattr(self, "writer") and self.writer and not self.writer.is_closing():
             message, future = await self.tx_queue.get()
+            if future and future.done():
+                # The caller has given up, and may have reported a change as failed.
+                self.tx_queue.task_done()
+                continue
             self.writer.write(message)
             await self.writer.drain()
             self.tx_queue.task_done()
@@ -349,23 +368,29 @@ class Client:
     #                             item = await queue.get()
     #                             await str_file.write(item.hex() + '\n')
 
-    def execute(
+    async def execute(
         self,
         requests: list[TransparentRequest],
         timeout: float,
         retries: int,
         return_exceptions: bool = False,
-    ) -> "Future[List[TransparentResponse | BaseException]]":
-        """Helper to perform multiple requests in bulk."""
-        return asyncio.gather(
-            *[
+    ) -> "List[TransparentResponse | BaseException]":
+        """Helper to perform multiple requests in bulk.
+
+        If one fails, the others are given up as well, so that none is sent afterwards."""
+        tasks = [
+            asyncio.ensure_future(
                 self.send_request_and_await_response(
                     m, timeout=timeout, retries=retries
                 )
-                for m in requests
-            ],
-            return_exceptions=return_exceptions,
-        )
+            )
+            for m in requests
+        ]
+        try:
+            return await asyncio.gather(*tasks, return_exceptions=return_exceptions)
+        finally:
+            for task in tasks:
+                task.cancel()
 
     async def send_request_and_await_response(
         self, request: TransparentRequest, timeout: float, retries: int
@@ -385,7 +410,11 @@ class Client:
                 _logger.debug(
                     "Cancelling existing in-flight request and replacing: %s", request
                 )
-                existing_response_future.cancel()
+                existing_response_future.set_exception(
+                    CommunicationError("Replaced by a newer request")
+                )
+                # Whoever sent it may be gone, and asyncio reports errors nobody looks at.
+                existing_response_future.exception()
             response_future: Future[TransparentResponse] = (
                 asyncio.get_event_loop().create_future()
             )

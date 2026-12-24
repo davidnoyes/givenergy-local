@@ -25,6 +25,8 @@ from custom_components.givenergy_local.givenergy_modbus.exceptions import (
 
 def _coordinator(client) -> GivEnergyUpdateCoordinator:
     coordinator = GivEnergyUpdateCoordinator.__new__(GivEnergyUpdateCoordinator)
+    coordinator.command_lock = asyncio.Lock()
+    coordinator._shutdown_requested = False
     coordinator.host = "192.0.2.10"
     coordinator.entry_id = "entry"
     coordinator.client = client
@@ -141,11 +143,27 @@ async def test_failed_reconnect_inside_a_refresh_ends_it_with_backoff():
     assert coordinator.recovery.state is RecoveryState.UNAVAILABLE
 
 
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (TimeoutError(), "no reply"),
+        (CommunicationError("Connection closed"), "Connection closed"),
+    ],
+)
+async def test_a_command_that_fails_says_why(error, message):
+    coordinator = _coordinator(
+        _client(connected=True, execute=AsyncMock(side_effect=error))
+    )
+
+    with pytest.raises(HomeAssistantError, match=message):
+        await GivEnergyUpdateCoordinator.execute(coordinator, [])
+
+
 async def test_execute_timeout_is_reported_as_a_home_assistant_error():
     async def never_finishes(*_args):
         await asyncio.sleep(3600)
 
-    coordinator = _coordinator(_client(execute=never_finishes))
+    coordinator = _coordinator(_client(connected=True, execute=never_finishes))
 
     with (
         patch.object(coordinator_module, "_EXECUTE_TIMEOUT", 0.01),
@@ -153,3 +171,60 @@ async def test_execute_timeout_is_reported_as_a_home_assistant_error():
     ):
         await GivEnergyUpdateCoordinator.execute(coordinator, [])
     coordinator.async_request_refresh.assert_not_called()
+
+
+@pytest.mark.parametrize("error", [TimeoutError(), CommunicationError("Closed")])
+async def test_unloading_during_a_refresh_does_not_reconnect(error, caplog):
+    client = _client(connected=True)
+    coordinator = _coordinator(client)
+    coordinator.data = "last"
+    coordinator.last_full_refresh = datetime.now(UTC)
+
+    async def unloaded(**_kwargs):
+        coordinator._shutdown_requested = True
+        raise error
+
+    client.refresh_plant = unloaded
+
+    assert await coordinator._async_refresh_with_recovery() == "last"
+    client.connect.assert_not_called()
+    assert coordinator.recovery.state is RecoveryState.HEALTHY
+    assert not [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
+
+
+@pytest.mark.parametrize("while_opening", [False, True])
+async def test_unloading_during_a_reconnect_leaves_nothing_open(while_opening):
+    client = _client(refresh_plant=AsyncMock(side_effect=TimeoutError()))
+    coordinator = _coordinator(client)
+    coordinator.data = "last"
+    coordinator.last_full_refresh = datetime.now(UTC)
+
+    async def unload(*_args):
+        coordinator._shutdown_requested = True
+
+    if while_opening:
+        client.connect.side_effect = unload
+        sleep = AsyncMock()
+    else:
+        sleep = AsyncMock(side_effect=unload)
+    with patch.object(coordinator_module.asyncio, "sleep", sleep):
+        assert await coordinator._async_refresh_with_recovery() == "last"
+
+    assert client.connect.await_count == while_opening
+    assert client.close.await_count == 1 + while_opening
+
+
+async def test_unloading_during_the_first_part_of_a_reconnect_is_quiet(caplog):
+    client = _client()
+    coordinator = _coordinator(client)
+    coordinator.data = "last"
+
+    async def unload():
+        coordinator._shutdown_requested = True
+
+    client.connect.side_effect = unload
+
+    assert await coordinator._async_update_data() == "last"
+    client.detect_plant.assert_not_called()
+    client.close.assert_awaited_once()
+    assert not [r for r in caplog.records if r.levelname in ("WARNING", "ERROR")]
