@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.5](https://github.com/davidnoyes/givenergy-local/compare/v2.8.4...v2.8.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* read charge slot 2 from the right registers on newer inverters ([#47](https://github.com/davidnoyes/givenergy-local/issues/47)) ([50ab117](https://github.com/davidnoyes/givenergy-local/commit/50ab117d0ffdd217a51874a602d0f5cfe2c5f5bb))
+* show slots that reach midnight as active ([#48](https://github.com/davidnoyes/givenergy-local/issues/48)) ([3aeea3f](https://github.com/davidnoyes/givenergy-local/commit/3aeea3f096d6815f7ca6b210212919501b97d751))
+
 ## [2.8.4](https://github.com/davidnoyes/givenergy-local/compare/v2.8.3...v2.8.4) (2026-12-24)
 
 
