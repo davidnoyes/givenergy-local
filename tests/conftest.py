@@ -141,11 +141,12 @@ def _check(response) -> int:
 
 
 class _Dongle:
-    """A local server that answers reads with zeros, or drops the connection at one of them."""
+    """A local server that answers reads, with zeros unless told otherwise, or drops the connection at one of them."""
 
     def __init__(self) -> None:
         self.drop_at: int | None = None
         self.answers_writes = False
+        self.values: dict[int, int] = {}  # holding registers that aren't zero
         self.seen: list[tuple[int, int]] = []
 
     async def __call__(self, reader, writer) -> None:
@@ -171,7 +172,12 @@ class _Dongle:
                     response = request.expected_response()
                     response.inverter_serial_number = "SA1234G567"
                     response.data_adapter_serial_number = "WF1234G567"
-                    response.register_values = [0] * request.register_count
+                    first = request.base_register
+                    holding = request.transparent_function_code == 3
+                    response.register_values = [
+                        self.values.get(r, 0) if holding else 0
+                        for r in range(first, first + request.register_count)
+                    ]
                     response.padding = 0x8A
                     response.check = _check(response)
                     writer.write(response.encode())
