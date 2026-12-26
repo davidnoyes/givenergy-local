@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -78,6 +79,14 @@ async def test_a_missed_additional_read_does_not_fail_the_refresh():
     assert client.plant.additional_holding_registers == [300]
 
 
+async def test_missing_every_additional_read_does_not_fail_the_refresh():
+    client = _client([300, 240], unanswered=(300, 240))
+
+    assert await client.refresh_plant(full_refresh=True) is client.plant
+    assert _holding_reads(client) == [0, 60, 300, 240]
+    assert client.plant.additional_holding_registers == [300, 240]
+
+
 async def test_a_missed_core_read_still_fails_the_refresh():
     client = _client([300], unanswered=(60,))
 
@@ -108,7 +117,7 @@ async def test_detection_lists_supported_registers_once(monkeypatch, known):
     monkeypatch.setattr(
         type(client.plant),
         "inverter",
-        property(lambda self: type("Inverter", (), {"model": Model.HYBRID})()),
+        property(lambda self: _inverter("2001", 449)),
     )
 
     await client.detect_plant()
@@ -116,6 +125,43 @@ async def test_detection_lists_supported_registers_once(monkeypatch, known):
     assert client.plant.additional_holding_registers == [300]
     # Only the probe itself reads the block while connecting.
     assert _holding_reads(client).count(300) == 1
+
+
+def _inverter(device_type_code: str, firmware: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        model=Model(device_type_code),
+        device_type_code=device_type_code,
+        arm_firmware_version=firmware,
+    )
+
+
+@pytest.mark.parametrize(
+    ("device_type_code", "firmware", "unanswered", "expected"),
+    [
+        ("2001", 316, (), [300, 240]),
+        ("2001", 316, (240,), [300]),
+        ("8001", 600, (), [300, 240]),
+        ("2001", 302, (), [300]),
+        ("2001", 449, (), [300]),
+        ("3001", 316, (), [300]),
+    ],
+)
+async def test_the_ten_slot_block_is_only_tried_where_it_exists(
+    monkeypatch, device_type_code, firmware, unanswered, expected
+):
+    """Elsewhere every connection would have to wait for it to time out."""
+    client = _client([], unanswered)
+    monkeypatch.setattr(type(client.plant), "detect_batteries", lambda self: None)
+    monkeypatch.setattr(
+        type(client.plant),
+        "inverter",
+        property(lambda self: _inverter(device_type_code, firmware)),
+    )
+
+    await client.detect_plant()
+
+    assert client.plant.additional_holding_registers == expected
+    assert (240 in _holding_reads(client)) == (240 in expected or 240 in unanswered)
 
 
 async def test_additional_registers_are_asked_for_only_once():

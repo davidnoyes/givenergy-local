@@ -17,7 +17,10 @@ from custom_components.givenergy_local.givenergy_modbus.framer import (
     ClientFramer,
     Framer,
 )
-from custom_components.givenergy_local.givenergy_modbus.model.inverter import Model
+from custom_components.givenergy_local.givenergy_modbus.model.inverter import (
+    Model,
+    has_ten_slots,
+)
 from custom_components.givenergy_local.givenergy_modbus.model.plant import Plant
 from custom_components.givenergy_local.givenergy_modbus.pdu import (
     HeartbeatRequest,
@@ -155,6 +158,9 @@ class Client:
             "Checking whether your inverter supports additonal features - some requests may fail"
         )
         possible_additional_holding_registers = [300]
+        inverter = self.plant.inverter
+        if has_ten_slots(inverter.device_type_code, inverter.arm_firmware_version):
+            possible_additional_holding_registers.append(240)
         for hr in possible_additional_holding_registers:
             try:
                 reqs = self.command_builder.refresh_additional_holding_registers(hr)

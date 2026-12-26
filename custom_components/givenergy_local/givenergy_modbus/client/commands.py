@@ -344,6 +344,8 @@ class CommandBuilder:
         """Reset first charge slot to zero/disabled."""
         return CommandBuilder._set_charge_slot(False, 1, None)
 
+    # These two are unused, and wrong for inverters with ten slots (see has_ten_slots()),
+    # where slot 2 is HR 243-244 and HR 31-32 refuse writes.
     @staticmethod
     def set_charge_slot_2(timeslot: TimeSlot) -> list[TransparentRequest]:
         """Set second charge slot start & end times."""

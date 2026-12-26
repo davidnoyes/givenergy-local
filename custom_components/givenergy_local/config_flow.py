@@ -77,11 +77,16 @@ async def _validate_input(data: Mapping[str, Any]) -> tuple[dict[str, Any], str]
     return validated_data, serial_no
 
 
+# Bound on connect() plus model detection, the same as the coordinator's. Detection waits
+# for optional registers that may not answer.
+_CONNECT_TIMEOUT = 30.0
+
+
 async def read_inverter_serial(data: dict[str, Any]) -> str:
     """Validate user input by reading the inverter serial number."""
     client = Client(data[CONF_HOST], 8899)
     try:
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(_CONNECT_TIMEOUT):
             await client.connect()
             await client.detect_plant()
         serial_no: str = client.plant.inverter.serial_number
