@@ -139,14 +139,15 @@ def has_ten_slots(
     """Whether this inverter keeps charge slot 2 in the ten-slot block, HR 240-299.
 
     On these, HR 31-32 hold fixed values that have nothing to do with slot 2. Checked on
-    Gen 3 firmware 316; the rest follows givenergy-modbus. Other models that may have the
-    block (Gen 4, high-voltage and three-phase hybrids, Gateway) are left as they were.
+    Gen 3 firmware 316; the rest follows givenergy-modbus. The Gateway and three-phase
+    models have rules of their own there, and are left as they were.
     """
     if device_type_code is None or arm_firmware_version is None:
         return False
     if device_type_code.startswith("20"):  # hybrid; the firmware tells the generation
         return 302 < arm_firmware_version < 400
-    return device_type_code.startswith("80")  # All-in-One
+    # All-in-One, high-voltage Gen 3 hybrid, Gen 4 hybrid
+    return device_type_code.startswith(("80", "81", "83"))
 
 
 class InverterRegisterGetter(RegisterGetter):

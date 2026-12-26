@@ -28,7 +28,14 @@ def _slot(device_type: int, firmware: int, *registers: dict) -> TimeSlot | None:
 
 @pytest.mark.parametrize(
     ("device_type", "firmware"),
-    [(0x2001, 303), (0x2001, 316), (0x2003, 399), (0x8001, 600)],
+    [
+        (0x2001, 303),
+        (0x2001, 316),
+        (0x2003, 399),
+        (0x8001, 600),  # All-in-One
+        (0x8101, 100),  # high-voltage Gen 3
+        (0x8301, 100),  # Gen 4
+    ],
 )
 def test_newer_inverters_use_the_ten_slot_block(device_type, firmware):
     assert _slot(device_type, firmware, OLD, NEW) == NEW_SLOT
@@ -42,8 +49,7 @@ def test_newer_inverters_use_the_ten_slot_block(device_type, firmware):
         (0x2001, 912),  # Gen 2
         (0x3001, 316),  # AC coupled
         (0x7001, 316),  # Gateway
-        (0x8101, 316),  # has the ten slots in givenergy-modbus, but unchecked here
-        (0x8201, 316),
+        (0x8201, 316),  # three-phase, which keeps slot 2 elsewhere
     ],
 )
 def test_other_inverters_stay_as_they_were(device_type, firmware):
