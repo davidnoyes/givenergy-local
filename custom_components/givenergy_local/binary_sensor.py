@@ -110,24 +110,23 @@ class InverterChargeSlotBinarySensor(InverterEntity, BinarySensorEntity):
         if (slot := self.slot) is None:
             return
 
-        now = dt.now()
-
-        # Get slot details
-        current_time = now.time()
-        start = slot.start
-        end = slot.end
-
         # We don't need to be notified about entering/leaving an undefined slot
-        if start == end:
+        if slot.start == slot.end:
             return
 
-        # Work out the next time at which we need to check again
-        if current_time < start:
-            next_change = datetime.combine(now.date(), start)
-        elif current_time < end:
-            next_change = datetime.combine(now.date(), end)
-        else:
-            next_change = datetime.combine(now.date() + timedelta(days=1), start)
+        # Work out the next time at which we need to check again: whichever of the start
+        # and end comes first, today or tomorrow. When the clocks go back an hour happens
+        # twice, and fold keeps this in the present one: a time that has already passed
+        # would fire at once, over and over.
+        now = dt.now()
+        next_change = min(
+            datetime.combine(
+                now.date() + timedelta(days=0 if now.time() < change else 1),
+                change,
+                now.tzinfo,
+            ).replace(fold=now.fold)
+            for change in (slot.start, slot.end)
+        )
 
         # Schedule the next update
         self._cancel_scheduled_update = async_track_point_in_time(
@@ -166,8 +165,10 @@ class InverterChargeSlotBinarySensor(InverterEntity, BinarySensorEntity):
         """Determine whether we're currently within the slot."""
         if slot := self.slot:
             now: time = dt.now().time()
-            is_on: bool = slot.start <= now < self.slot.end
-            return is_on
+            if slot.start <= slot.end:
+                return slot.start <= now < slot.end
+            # The slot runs past midnight, or up to it
+            return now >= slot.start or now < slot.end
         return False
 
     @property
