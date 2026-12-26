@@ -1,6 +1,6 @@
 from enum import IntEnum, StrEnum
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from pydantic import ConfigDict, create_model
 
@@ -131,6 +131,23 @@ class Status(IntEnum):
     WARNING = 2
     FAULT = 3
     FLASHING_FIRMWARE_UPDATE = 4
+
+
+def has_ten_slots(
+    device_type_code: Optional[str], arm_firmware_version: Optional[int]
+) -> bool:
+    """Whether this inverter keeps charge slot 2 in the ten-slot block, HR 240-299.
+
+    On these, HR 31-32 hold fixed values that have nothing to do with slot 2. Checked on
+    Gen 3 firmware 316; the rest follows givenergy-modbus. The Gateway and three-phase
+    models have rules of their own there, and are left as they were.
+    """
+    if device_type_code is None or arm_firmware_version is None:
+        return False
+    if device_type_code.startswith("20"):  # hybrid; the firmware tells the generation
+        return 302 < arm_firmware_version < 400
+    # All-in-One, high-voltage Gen 3 hybrid, Gen 4 hybrid
+    return device_type_code.startswith(("80", "81", "83"))
 
 
 class InverterRegisterGetter(RegisterGetter):
@@ -341,4 +358,12 @@ class Inverter(_InverterBase):  # type: ignore[misc,valid-type]
     @classmethod
     def from_registers(cls, register_cache: "RegisterCache") -> "Inverter":
         """Build Inverter from register cache."""
-        return cls.model_validate(InverterRegisterGetter(register_cache).to_dict())
+        data = InverterRegisterGetter(register_cache).to_dict()
+        if has_ten_slots(data["device_type_code"], data["arm_firmware_version"]):
+            # Unknown until the block has been read, rather than the wrong times
+            data["charge_slot_2"] = (
+                C.timeslot(register_cache[HR(243)], register_cache[HR(244)])
+                if HR(243) in register_cache and HR(244) in register_cache
+                else None
+            )
+        return cls.model_validate(data)
