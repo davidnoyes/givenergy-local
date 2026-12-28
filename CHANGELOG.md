@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.0](https://github.com/davidnoyes/givenergy-local/compare/v2.8.5...v2.9.0) (2026-12-28)
+
+
+### Features
+
+* add lifetime battery charge and discharge sensors ([#50](https://github.com/davidnoyes/givenergy-local/issues/50)) ([7e1ae62](https://github.com/davidnoyes/givenergy-local/commit/7e1ae626287acafe8df9472437b77e87893520cd))
+
 ## [2.8.5](https://github.com/davidnoyes/givenergy-local/compare/v2.8.4...v2.8.5) (2026-12-26)
 
 
