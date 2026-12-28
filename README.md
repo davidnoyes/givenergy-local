@@ -22,6 +22,7 @@ This is a maintained fork of [cdpuk/givenergy-local][upstream]. It keeps the sam
 * **Charge and discharge slot 1 times:** separate start and end time entities for each slot.
 * **Recovery from connection problems:** bounded connects and commands, reconnect backoff and a short recovery mode before entities go unavailable. See [Recovery mode](docs/troubleshooting.md#recovery-mode).
 * **Inverter clock sensors:** the inverter's clock and how far it has drifted, as diagnostic sensors.
+* **Lifetime battery totals:** how much energy has gone into and out of the battery. **Battery Charge Total** and **Battery Discharge Total** restart every 6,553.6 kWh. See [Lifetime battery totals](docs/energy-dashboard.md#lifetime-battery-totals).
 * **Tolerance of bad slot values:** an out-of-range time slot register reads as unset instead of failing the whole refresh.
 * **Current Home Assistant:** tested nightly against the latest release and the beta, while still supporting Home Assistant 2024.12 onwards.
 

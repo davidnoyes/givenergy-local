@@ -29,10 +29,12 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
+from .battery_totals import lifetime_totals
 from .const import Icon
 from .coordinator import GivEnergyUpdateCoordinator
 from .entity import BatteryEntity, InverterEntity
 from .givenergy_modbus.model.inverter import Model
+from .givenergy_modbus.model.plant import Plant
 from .runtime import get_coordinator
 
 
@@ -304,6 +306,24 @@ _INVERTER_CLOCK_DRIFT_SENSOR = SensorEntityDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
 )
 
+_BATTERY_LIFETIME_CHARGE_SENSOR = SensorEntityDescription(
+    key="e_battery_charge_lifetime",
+    name="Battery Lifetime Charge",
+    icon=Icon.BATTERY_PLUS,
+    device_class=SensorDeviceClass.ENERGY,
+    state_class=SensorStateClass.TOTAL_INCREASING,
+    native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+)
+
+_BATTERY_LIFETIME_DISCHARGE_SENSOR = SensorEntityDescription(
+    key="e_battery_discharge_lifetime",
+    name="Battery Lifetime Discharge",
+    icon=Icon.BATTERY_MINUS,
+    device_class=SensorDeviceClass.ENERGY,
+    state_class=SensorStateClass.TOTAL_INCREASING,
+    native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+)
+
 _BASIC_BATTERY_SENSORS = [
     MappedSensorEntityDescription(
         key="battery_soc",
@@ -496,6 +516,18 @@ async def async_setup_entry(
         ]
     )
 
+    if _has_lifetime_totals(coordinator.data):
+        entities.extend(
+            [
+                BatteryLifetimeChargeSensor(
+                    coordinator, config_entry, _BATTERY_LIFETIME_CHARGE_SENSOR
+                ),
+                BatteryLifetimeDischargeSensor(
+                    coordinator, config_entry, _BATTERY_LIFETIME_DISCHARGE_SENSOR
+                ),
+            ]
+        )
+
     # Add battery sensors
     for batt_num in range(len(coordinator.data.batteries)):
         entities.extend(
@@ -664,6 +696,51 @@ class ConsumptionTotalSensor(InverterBasicSensor):
             consumption_total += self.data.e_pv_total
 
         return consumption_total
+
+
+def _has_lifetime_totals(plant: Plant) -> bool:
+    """Return True if this system reports the counters the lifetime totals need."""
+    if plant.inverter.model not in (Model.HYBRID, Model.AC) or not plant.batteries:
+        return False
+    battery = plant.batteries[0]
+    # Some firmware always reports zero for both. A missing value may still arrive.
+    return not (battery.e_charge_total == 0 and battery.e_discharge_total == 0)
+
+
+class BatteryLifetimeSensor(InverterBasicSensor):
+    """Base for the lifetime totals, which belong to the inverter and not to a battery."""
+
+    def _lifetime_totals(self) -> tuple[float, float] | None:
+        """Return the lifetime (charge, discharge) in kWh."""
+        batteries = self.coordinator.data.batteries
+        if not batteries:
+            return None
+        # Every battery reports the same inverter-wide counters, so use the first.
+        return lifetime_totals(
+            batteries[0].e_charge_total,
+            batteries[0].e_discharge_total,
+            self.data.e_battery_throughput_total,
+        )
+
+
+class BatteryLifetimeChargeSensor(BatteryLifetimeSensor):
+    """Energy put into the batteries over the inverter's lifetime."""
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the lifetime charge, or None if it can't be worked out."""
+        totals = self._lifetime_totals()
+        return None if totals is None else totals[0]
+
+
+class BatteryLifetimeDischargeSensor(BatteryLifetimeSensor):
+    """Energy taken out of the batteries over the inverter's lifetime."""
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the lifetime discharge, or None if it can't be worked out."""
+        totals = self._lifetime_totals()
+        return None if totals is None else totals[1]
 
 
 class BatteryModeSensor(InverterBasicSensor):
