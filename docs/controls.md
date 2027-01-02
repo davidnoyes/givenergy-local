@@ -13,6 +13,10 @@ Use `number.battery_charge_power_limit` and `number.battery_discharge_power_limi
 
 It's perfectly valid to set the value to 0, which has the effect of pausing charging or discharging until a non-zero value is set.
 
+The inverter stores these limits as a whole percentage of the battery's capacity, so the value you set is rounded down to a whole step. With a 52 Ah battery, a step is about 27 W on a low-voltage system and 160 W on an All-in-One. Anything smaller than one step is stored as 0, and anything above the last whole step is stored as full power.
+
+**All-in-One owners:** up to version 2.9.0, these limits were shown about six times too low, with a maximum of about 1,330 W. Check any automation that sets them. For full power, use the maximum that the entity now offers instead of the old one.
+
 ### Battery AC charge limit
 
 Two low-level entities control the AC charge limit:

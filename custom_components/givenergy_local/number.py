@@ -12,7 +12,7 @@ from homeassistant.const import PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import BATTERY_NOMINAL_VOLTAGE, Icon
+from .const import Icon
 from .coordinator import GivEnergyUpdateCoordinator
 from .entity import InverterEntity
 from .givenergy_modbus.client.commands import CommandBuilder, RegisterMap
@@ -184,7 +184,7 @@ class InverterBatteryPowerLimitNumber(InverterBasicNumber):
         # We need to calculate the maximum possible value based on inverter and battery
         # capabilities. We know packs are limited to 0.5C charge/discharge, so:
         battery_max_power = int(
-            self.data.battery_capacity * BATTERY_NOMINAL_VOLTAGE * 0.5
+            self.data.battery_capacity * self.battery_nominal_voltage * 0.5
         )
 
         # Work out the maximum possible power
@@ -195,7 +195,7 @@ class InverterBatteryPowerLimitNumber(InverterBasicNumber):
         # To add confusion to the matter, the raw values used by the API need to be determined
         # from the battery capacity
         self.battery_power_step = (
-            self.data.battery_capacity * BATTERY_NOMINAL_VOLTAGE / 100
+            self.data.battery_capacity * self.battery_nominal_voltage / 100
         )
 
     @property

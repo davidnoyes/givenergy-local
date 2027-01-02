@@ -15,7 +15,12 @@ from custom_components.givenergy_local.givenergy_modbus.model.plant import (
     Inverter,
 )
 
-from .const import DOMAIN, MANUFACTURER
+from .const import (
+    ALL_IN_ONE_BATTERY_NOMINAL_VOLTAGE,
+    BATTERY_NOMINAL_VOLTAGE,
+    DOMAIN,
+    MANUFACTURER,
+)
 from .coordinator import GivEnergyUpdateCoordinator
 
 # Maps battery design capacities (as seen under 'cap_design2') to model names.
@@ -90,6 +95,15 @@ class InverterEntity(CoordinatorEntity[GivEnergyUpdateCoordinator]):
     def inverter_model(self) -> Model:
         """Get the inverter model."""
         return self.data.model  # type: ignore[no-any-return]
+
+    @property
+    def battery_nominal_voltage(self) -> float:
+        """Get the nominal voltage that the battery capacity (in Ah) is rated at."""
+        # Model.ALL_IN_ONE covers every 8xxx device, including high-voltage hybrids whose
+        # battery voltage is different, so go by the device type code.
+        if (self.data.device_type_code or "").startswith("80"):
+            return ALL_IN_ONE_BATTERY_NOMINAL_VOLTAGE
+        return BATTERY_NOMINAL_VOLTAGE
 
     @property
     def inverter_max_battery_power(self) -> int:
