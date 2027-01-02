@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.1](https://github.com/davidnoyes/givenergy-local/compare/v2.9.0...v2.9.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* correct the battery power limits on the All-in-One ([#53](https://github.com/davidnoyes/givenergy-local/issues/53)) ([acd2ba6](https://github.com/davidnoyes/givenergy-local/commit/acd2ba6688453d36d8cac652666ccb698abf43ee))
+* keep reading after a reply that can't be decoded ([#52](https://github.com/davidnoyes/givenergy-local/issues/52)) ([07966a3](https://github.com/davidnoyes/givenergy-local/commit/07966a3e46fb6ec0d53bdaff35f80ca3cec973c8))
+
 ## [2.9.0](https://github.com/davidnoyes/givenergy-local/compare/v2.8.5...v2.9.0) (2026-12-28)
 
 
