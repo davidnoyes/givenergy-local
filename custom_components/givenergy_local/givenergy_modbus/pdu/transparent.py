@@ -95,6 +95,11 @@ class TransparentMessage(BasePDU, ABC):
 
         if issubclass(cls, TransparentResponse):
             attrs["inverter_serial_number"] = decoder.decode_string(10)
+            # An All-in-One refuses a single-register write with 0x90 instead of 0x86 (so far
+            # seen only in an emulator). The rest of the reply is the same. Only refusals: a
+            # successful 0x10 reply holds a register count where a single write has its value.
+            if error and transparent_function_code == 0x10:
+                transparent_function_code = 6
 
         decoder_class = cls.lookup_transparent_function_decoder(
             transparent_function_code

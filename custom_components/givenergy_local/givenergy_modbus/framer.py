@@ -22,6 +22,11 @@ DataProcessedCallback = Callable[[Optional[BasePDU], bytes], None]
 HEADER_START_MARKER: bytes = bytes.fromhex("59590001")
 
 
+def _is_refusal(frame: bytes) -> bool:
+    """Return True if the inner function code has its top bit set, which marks an error reply."""
+    return len(frame) > 27 and bool(frame[27] & 0x80)
+
+
 class Framer(ABC):
     """Modbus Framer for parsing the GivEnergy data format.
 
@@ -163,10 +168,22 @@ class Framer(ABC):
             # Extract the frame and try to decode it
             frame = self._buffer[:frame_len]
             self._buffer = self._buffer[frame_len:]
+            message: Union[BasePDU, ExceptionBase]
             try:
-                yield self.pdu_class.decode_bytes(frame)
+                message = self.pdu_class.decode_bytes(frame)
             except (InvalidPduState, InvalidFrame) as e:
-                yield e
+                message = e
+            except Exception as e:
+                # An unknown function code or a cut-short payload, for example. Skip just this
+                # frame: an error raised from here would end the task reading the connection,
+                # and nothing more would be heard until the next reconnect.
+                if isinstance(e, NotImplementedError) and not _is_refusal(frame):
+                    # Not for us, such as the status text that some dongles send every few
+                    # minutes. It holds serial numbers and addresses, so don't log the frame.
+                    _logger.debug("Skipping a frame of an unknown type: %s", e)
+                    continue
+                message = InvalidFrame(f"Skipping undecodable frame: {e!r}", frame)
+            yield message
 
 
 class ClientFramer(Framer):
