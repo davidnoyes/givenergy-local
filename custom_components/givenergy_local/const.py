@@ -10,8 +10,11 @@ CONF_HOST = "host"
 
 MANUFACTURER = "GivEnergy"
 
-# The nominal voltage of all LiFePO4 packs
+# The nominal voltage of GivEnergy's low-voltage LiFePO4 packs
 BATTERY_NOMINAL_VOLTAGE = 51.2
+
+# The All-in-One's built-in battery, from GivEnergy's datasheet
+ALL_IN_ONE_BATTERY_NOMINAL_VOLTAGE = 307.0
 
 
 class Icon(StrEnum):
